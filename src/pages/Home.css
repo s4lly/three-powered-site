@@ -1,0 +1,12 @@
+.home-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: absolute;
+  /* Keep content toward the bottom with responsive spacing */
+  inset: auto 5% 8% 5%; /* top | right | bottom | left */
+  padding: 2rem;
+  border-radius: 1rem;
+  background-color: rgba(255, 255, 255, 0.85);
+}

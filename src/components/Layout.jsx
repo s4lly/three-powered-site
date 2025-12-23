@@ -158,9 +158,7 @@ function Layout() {
   return (
     <>
       <canvas ref={canvasRef}></canvas>
-      <div className="container">
-        <Outlet />
-      </div>
+      <Outlet />
     </>
   )
 }
