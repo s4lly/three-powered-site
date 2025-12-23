@@ -3,7 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
-import gsap from 'gsap'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 // Module-level variables to persist Three.js objects across component remounts
 let sceneInstance = null
@@ -11,9 +11,17 @@ let cameraInstance = null
 let rendererInstance = null
 let controlsInstance = null
 let animationIdInstance = null
-let torusInstance = null
-let handleResizeInstance = null
+let _modelInstance = null
+let _handleResizeInstance = null
 let isInitialized = false
+
+// Camera rig references
+let cameraRig = null
+let introPosition = null
+let introTarget = null
+let alienPosition = null
+let alienTarget = null
+let currentCameraRig = 'intro' // 'intro' or 'alien'
 
 // Animation loop function at module level to ensure it persists
 function animateLoop() {
@@ -23,13 +31,38 @@ function animateLoop() {
 
   animationIdInstance = requestAnimationFrame(animateLoop)
 
-  if (torusInstance) {
-    torusInstance.rotation.x += 0.01
-    torusInstance.rotation.y += 0.005
-    torusInstance.rotation.z += 0.01
+  // Smooth camera transitions using lerp
+  if (cameraRig) {
+    let camPos = null
+    let camTarget = null
+
+    if (currentCameraRig === 'intro' && introPosition && introTarget) {
+      camPos = introPosition
+      camTarget = introTarget
+    } else if (currentCameraRig === 'alien' && alienPosition && alienTarget) {
+      camPos = alienPosition
+      camTarget = alienTarget
+    }
+
+    if (camPos && camTarget) {
+      const targetPos = camPos.getWorldPosition(new THREE.Vector3())
+      const lookAtPos = camTarget.getWorldPosition(new THREE.Vector3())
+
+      // Temporarily disable OrbitControls during camera rig transitions to prevent interference
+      if (controlsInstance) {
+        controlsInstance.enabled = false
+      }
+
+      cameraInstance.position.lerp(targetPos, 0.05)
+      cameraInstance.lookAt(lookAtPos)
+    } else if (controlsInstance) {
+      // Re-enable OrbitControls when not using camera rigs
+      controlsInstance.enabled = true
+    }
   }
 
-  if (controlsInstance) {
+  // Only update OrbitControls if it's enabled (disabled during camera rig transitions)
+  if (controlsInstance && controlsInstance.enabled) {
     controlsInstance.update()
   }
 
@@ -94,14 +127,85 @@ function Layout() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)) // Cap pixel ratio for performance
     renderer.setSize(window.innerWidth, window.innerHeight)
  
-    camera.position.setZ(30)
+    // Load GLB model
+    const loader = new GLTFLoader()
+    loader.load(
+      '/demo.glb',
+      (gltf) => {
+        const model = gltf.scene
+        _modelInstance = model
+        scene.add(model)
 
-    const geometry = new THREE.TorusGeometry(10, 3, 16, 100)
-    const material = new THREE.MeshStandardMaterial({ color: 0xff6347 })
-    const torus = new THREE.Mesh(geometry, material)
-    torusInstance = torus
+        // Find camera rig groups
+        model.traverse((child) => {
+          if (child.name === 'CameraRig') {
+            cameraRig = child
+            
+            // Traverse CameraRig's children to find Intro and Alien
+            child.children.forEach((rigChild) => {
+              if (rigChild.name === 'Intro') {
+                rigChild.children.forEach((introChild) => {
+                  if (introChild.name === 'Position') {
+                    introPosition = introChild
+                  } else if (introChild.name === 'Target') {
+                    introTarget = introChild
+                  }
+                })
+              } else if (rigChild.name === 'Alien') {
+                rigChild.children.forEach((alienChild) => {
+                  // Handle both "Position" and "Position_1" naming patterns
+                  if (alienChild.name === 'Position' || alienChild.name === 'Position_1' || alienChild.name.startsWith('Position')) {
+                    alienPosition = alienChild
+                  } else if (alienChild.name === 'Target' || alienChild.name === 'Target_1' || alienChild.name.startsWith('Target')) {
+                    alienTarget = alienChild
+                  }
+                })
+              }
+            })
+          }
+        })
+        
+        // Also try direct traverse as fallback
+        if (!introPosition || !introTarget || !alienPosition || !alienTarget) {
+          model.traverse((child) => {
+            if (child.name === 'Intro' && (!introPosition || !introTarget)) {
+              child.children.forEach((introChild) => {
+                if (introChild.name === 'Position' && !introPosition) {
+                  introPosition = introChild
+                } else if (introChild.name === 'Target' && !introTarget) {
+                  introTarget = introChild
+                }
+              })
+            } else if (child.name === 'Alien' && (!alienPosition || !alienTarget)) {
+              child.children.forEach((alienChild) => {
+                // Handle both "Position" and "Position_1" naming patterns
+                if ((alienChild.name === 'Position' || alienChild.name === 'Position_1' || alienChild.name.startsWith('Position')) && !alienPosition) {
+                  alienPosition = alienChild
+                } else if ((alienChild.name === 'Target' || alienChild.name === 'Target_1' || alienChild.name.startsWith('Target')) && !alienTarget) {
+                  alienTarget = alienChild
+                }
+              })
+            }
+          })
+        }
 
-    scene.add(torus)
+        // Set initial camera position to Intro
+        if (introPosition && introTarget) {
+          const introPos = introPosition.getWorldPosition(new THREE.Vector3())
+          const introLookAt = introTarget.getWorldPosition(new THREE.Vector3())
+          camera.position.copy(introPos)
+          camera.lookAt(introLookAt)
+          currentCameraRig = 'intro'
+        }
+      },
+      (progress) => {
+        // Progress callback (optional)
+        console.log('Loading progress:', (progress.loaded / progress.total * 100) + '%')
+      },
+      (error) => {
+        console.error('Error loading GLB model:', error)
+      }
+    )
 
     const pointLight = new THREE.PointLight(0xffffff, 1000, 100)
     pointLight.position.set(5, 5, 5)
@@ -139,7 +243,7 @@ function Layout() {
       cameraInstance.updateProjectionMatrix()
       rendererInstance.setSize(window.innerWidth, window.innerHeight)
     }
-    handleResizeInstance = handleResize
+    _handleResizeInstance = handleResize
     window.addEventListener('resize', handleResize)
 
     // Start the animation loop (only runs once due to isInitialized flag)
@@ -156,6 +260,27 @@ function Layout() {
       animationIdRef.current = null
     }
   }, [])
+
+  // Handle camera transitions based on route
+  useEffect(() => {
+    if (!isInitialized) return
+
+    // Determine which camera rig to use based on route
+    const path = location.pathname
+    
+    if (path === '/' || path === '' || path === '/#/') {
+      // Home page - use Intro camera
+      if (cameraRig && introPosition && introTarget) {
+        currentCameraRig = 'intro'
+      }
+    } else if (path === '/about' || path === 'about' || path === '/#/about') {
+      // About page - use Alien camera
+      if (cameraRig && alienPosition && alienTarget) {
+        currentCameraRig = 'alien'
+      }
+    }
+    // Add more routes as needed
+  }, [location.pathname])
 
   return (
     <>
