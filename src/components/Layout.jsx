@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
+import { AnimatePresence } from 'framer-motion'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import gsap from 'gsap'
@@ -37,6 +38,7 @@ function animateLoop() {
 
 function Layout() {
   console.log('='.repeat(50), 'Layout', '='.repeat(50))
+  const location = useLocation()
   const canvasRef = useRef(null)
   // Store Three.js objects in refs so they're accessible outside useEffect
   const sceneRef = useRef(null)
@@ -158,7 +160,9 @@ function Layout() {
   return (
     <>
       <canvas ref={canvasRef}></canvas>
-      <Outlet />
+      <AnimatePresence mode="wait" initial={false}>
+        <Outlet key={location.pathname} />
+      </AnimatePresence>
     </>
   )
 }

@@ -1,11 +1,14 @@
 import './Home.css'
+import AnimatedPage from '../components/AnimatedPage'
+import PageNavigation from '../components/PageNavigation'
 
 function Home() {
   return (
-    <div className="home-container">
+    <AnimatedPage className="home-container" origin="bottom">
       <h1>Home</h1>
       <p>Welcome to the home page!</p>
-    </div>
+      <PageNavigation />
+    </AnimatedPage>
   )
 }
 
