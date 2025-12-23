@@ -23,6 +23,9 @@ let alienPosition = null
 let alienTarget = null
 let currentCameraRig = 'intro' // 'intro' or 'alien'
 
+// Globe reference
+let earthGlobeInstance = null
+
 // Animation loop function at module level to ensure it persists
 function animateLoop() {
   if (!isInitialized || !rendererInstance || !sceneInstance || !cameraInstance) {
@@ -59,6 +62,11 @@ function animateLoop() {
       // Re-enable OrbitControls when not using camera rigs
       controlsInstance.enabled = true
     }
+  }
+
+  // Animate globe rotation
+  if (earthGlobeInstance) {
+    earthGlobeInstance.rotation.y += 0.005 // Rotate around Y-axis
   }
 
   // Only update OrbitControls if it's enabled (disabled during camera rig transitions)
@@ -136,8 +144,14 @@ function Layout() {
         _modelInstance = model
         scene.add(model)
 
-        // Find camera rig groups
+        // Find camera rig groups and globe
         model.traverse((child) => {
+          // Find the earth globe
+          if (child.name === 'earth_globe' || child.name === 'earth_globe.glb' || child.name.toLowerCase().includes('earth_globe')) {
+            earthGlobeInstance = child
+            console.log('Found earth globe:', child.name)
+          }
+
           if (child.name === 'CameraRig') {
             cameraRig = child
             
@@ -166,8 +180,14 @@ function Layout() {
         })
         
         // Also try direct traverse as fallback
-        if (!introPosition || !introTarget || !alienPosition || !alienTarget) {
+        if (!introPosition || !introTarget || !alienPosition || !alienTarget || !earthGlobeInstance) {
           model.traverse((child) => {
+            // Try to find globe if not already found
+            if (!earthGlobeInstance && (child.name === 'earth_globe' || child.name === 'earth_globe.glb' || child.name.toLowerCase().includes('earth_globe'))) {
+              earthGlobeInstance = child
+              console.log('Found earth globe (fallback):', child.name)
+            }
+
             if (child.name === 'Intro' && (!introPosition || !introTarget)) {
               child.children.forEach((introChild) => {
                 if (introChild.name === 'Position' && !introPosition) {

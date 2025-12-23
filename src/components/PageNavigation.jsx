@@ -1,6 +1,6 @@
 import { useNavigate, useLocation } from 'react-router-dom'
 
-const routeOrder = ['/', '/about', '/gallery', '/contact']
+const routeOrder = ['/', '/about', '/contact']
 
 export default function PageNavigation() {
   const navigate = useNavigate()

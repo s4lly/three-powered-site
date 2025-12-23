@@ -4,7 +4,7 @@ import PageNavigation from '../components/PageNavigation'
 
 function About() {
   return (
-    <AnimatedPage className="about-container" origin="topRight">
+    <AnimatedPage className="about-container" origin="topLeft">
       <h1>About</h1>
       <p>This is the about page.</p>
       <PageNavigation />
