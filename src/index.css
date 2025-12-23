@@ -1,0 +1,15 @@
+canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+}
+
+.container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: absolute;
+  inset: 50% 0;
+  padding: 8rem;
+  border: 1px solid white;
+}
